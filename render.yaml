@@ -1,0 +1,64 @@
+services:
+  - type: web
+    name: weightguard-api
+    runtime: python
+    plan: starter
+    rootDir: backend
+    buildCommand: pip install -r requirements-agent.txt
+    startCommand: uvicorn app.main:app --host 0.0.0.0 --port $PORT
+    healthCheckPath: /api/v1/health
+    disk:
+      name: weightguard-data
+      mountPath: /data
+      sizeGB: 1
+    envVars:
+      - key: WG_ENV
+        value: production
+      - key: PYTHON_VERSION
+        value: 3.11.9
+      - key: WG_DATA_DIR
+        value: /data
+      - key: WG_COOKIE_SECURE
+        value: "true"
+      - key: WG_COOKIE_SAMESITE
+        value: none
+      - key: WG_SESSION_SECRET
+        generateValue: true
+      - key: WG_WEB_USERS
+        sync: false
+      - key: WG_API_KEYS
+        sync: false
+      - key: WG_CORS_ORIGINS
+        value: https://weightguard-web.onrender.com
+      - key: WG_MAX_UPLOAD_BYTES
+        value: "104857600"
+      - key: WG_HF_MAX_DOWNLOAD_BYTES
+        value: "536870912"
+      - key: WG_LLM_PROVIDER
+        sync: false
+      - key: WG_OPENAI_MODEL
+        value: gpt-4o-mini
+      - key: WG_LLM_TIMEOUT_SECONDS
+        value: "12"
+      - key: WG_OPENAI_BASE_URL
+        value: https://api.openai.com/v1
+      - key: OPENAI_API_KEY
+        sync: false
+      - key: WG_OLLAMA_URL
+        value: http://127.0.0.1:11434
+      - key: WG_OLLAMA_MODEL
+        value: llama3.1
+
+  - type: web
+    name: weightguard-web
+    runtime: static
+    rootDir: frontend
+    buildCommand: npm ci && npm run build
+    staticPublishPath: dist
+    envVars:
+      - key: VITE_API_BASE_URL
+        value: https://weightguard-api.onrender.com
+    routes:
+      - type: rewrite
+        source: /*
+        destination: /index.html

@@ -1,0 +1,34 @@
+services:
+  weightguard:
+    build: .
+    ports:
+      - "8000:8000"
+    environment:
+      WG_ENV: ${WG_ENV:-development}
+      WG_DATA_DIR: /data
+      WG_CORS_ORIGINS: http://localhost:8000
+      WG_WEB_USERS: ${WG_WEB_USERS:-}
+      WG_SESSION_SECRET: ${WG_SESSION_SECRET:-}
+      WG_COOKIE_SECURE: ${WG_COOKIE_SECURE:-false}
+      WG_COOKIE_SAMESITE: ${WG_COOKIE_SAMESITE:-lax}
+      WG_SESSION_TTL_SECONDS: ${WG_SESSION_TTL_SECONDS:-43200}
+      WG_API_KEYS: ${WG_API_KEYS:-}
+      WG_HF_MAX_DOWNLOAD_BYTES: ${WG_HF_MAX_DOWNLOAD_BYTES:-536870912}
+    volumes:
+      - weightguard-data:/data
+    cpus: 2.0
+    mem_limit: 2g
+    pids_limit: 128
+    read_only: true
+    tmpfs:
+      - /tmp:size=128m
+    security_opt:
+      - no-new-privileges:true
+    cap_drop: [ALL]
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8000/api/v1/health')"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+volumes:
+  weightguard-data:

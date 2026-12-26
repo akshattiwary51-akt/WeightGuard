@@ -1,0 +1,117 @@
+{
+  "schema_version": "1.0",
+  "scan_id": "9169b712-dba2-4238-8578-a916d40b0d2f",
+  "created_at": "2026-12-26T12:31:03.000033Z",
+  "model": {
+    "name": "SYNTHETIC_SUSPICIOUS_FIXTURE",
+    "synthetic": true,
+    "files": [
+      {
+        "name": "suspicious.pkl",
+        "size": 19,
+        "sha256": "7c209917f39f7903adde4decae1fc1015a4f8e6086da42bbc73595083cdccee7",
+        "format": ".pkl",
+        "signature": "unknown"
+      }
+    ]
+  },
+  "summary": {
+    "risk_level": "HIGH RISK",
+    "finding_count": 1,
+    "agent_mode": "RULES_BASED",
+    "tool_errors": []
+  },
+  "coverage": {
+    "static_analysis": "COMPLETE",
+    "behavioral_analysis": "NOT_RUN",
+    "privacy_analysis": "COMPLETE",
+    "malware_scan": "UNAVAILABLE"
+  },
+  "findings": [
+    {
+      "id": "WG-001",
+      "category": "unsafe_serialization",
+      "severity": "HIGH",
+      "confidence": "HIGH",
+      "verification": "REPRODUCED",
+      "file": "suspicious.pkl",
+      "evidence": "GLOBAL at offset 0: subprocess Popen",
+      "explanation": "GLOBAL at offset 0: subprocess Popen",
+      "recommendation": "Do not deserialize this file with pickle or unrestricted torch.load.",
+      "scanner": "pickle-opcode"
+    }
+  ],
+  "recommendations": [
+    "Do not deserialize this file with pickle or unrestricted torch.load."
+  ],
+  "agent_events": [
+    {
+      "at": "2026-12-26T12:31:02.885404+00:00",
+      "phase": "MODEL_INTAKE",
+      "status": "COMPLETE",
+      "detail": "Inventory contains 1 file(s).",
+      "tool": "inspect_model_metadata"
+    },
+    {
+      "at": "2026-12-26T12:31:02.888403+00:00",
+      "phase": "SECURITY_PLANNER",
+      "status": "RUNNING",
+      "detail": "Selecting applicable checks from file inventory.",
+      "tool": null
+    },
+    {
+      "at": "2026-12-26T12:31:02.890875+00:00",
+      "phase": "SECURITY_PLANNER",
+      "status": "COMPLETE",
+      "detail": "Provider not configured or unavailable; selected checks from file inventory.",
+      "tool": null
+    },
+    {
+      "at": "2026-12-26T12:31:02.893885+00:00",
+      "phase": "STATIC_ANALYSIS",
+      "status": "RUNNING",
+      "detail": "Running registered file scanners selected by the plan.",
+      "tool": "scan_model_files"
+    },
+    {
+      "at": "2026-12-26T12:31:02.940593+00:00",
+      "phase": "STATIC_ANALYSIS",
+      "status": "COMPLETE",
+      "detail": "Static scanner tools returned 1 finding(s).",
+      "tool": "scan_model_files"
+    },
+    {
+      "at": "2026-12-26T12:31:02.987671+00:00",
+      "phase": "FINDING_CORRELATION",
+      "status": "COMPLETE",
+      "detail": "Rechecked 1 suspicious file(s); 1 finding(s) reproduced and 0 new category result(s) correlated.",
+      "tool": "verify_suspicious_files"
+    },
+    {
+      "at": "2026-12-26T12:31:02.991550+00:00",
+      "phase": "BEHAVIORAL_ANALYSIS",
+      "status": "NOT_RUN",
+      "detail": "No isolated, network-disabled inference runner is configured.",
+      "tool": "run_behavioral_tests"
+    },
+    {
+      "at": "2026-12-26T12:31:02.994943+00:00",
+      "phase": "MALWARE_SCAN",
+      "status": "UNAVAILABLE",
+      "detail": "ClamAV is not installed/configured; this check is not considered clean.",
+      "tool": "scan_malware"
+    },
+    {
+      "at": "2026-12-26T12:31:02.998017+00:00",
+      "phase": "RISK_ASSESSMENT",
+      "status": "COMPLETE",
+      "detail": "Classification uses the highest observed severity; clean checks do not cancel findings.",
+      "tool": null
+    }
+  ],
+  "limitations": [
+    "A low observed risk is not a safety guarantee.",
+    "Behavioral inference is not run without an isolated runner.",
+    "Malware scanning is unavailable unless ClamAV is configured."
+  ]
+}

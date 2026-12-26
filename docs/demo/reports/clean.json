@@ -1,0 +1,95 @@
+{
+  "schema_version": "1.0",
+  "scan_id": "995e93bb-5bf0-42d6-b052-e0d5d855ee15",
+  "created_at": "2026-12-26T12:31:02.837721Z",
+  "model": {
+    "name": "SYNTHETIC_CLEAN_FIXTURE",
+    "synthetic": true,
+    "files": [
+      {
+        "name": "clean.safetensors",
+        "size": 78,
+        "sha256": "56f6037b61405efc1b41070108470fa70cf2e293dd6280b31a1b89049476b271",
+        "format": ".safetensors",
+        "signature": "unknown"
+      }
+    ]
+  },
+  "summary": {
+    "risk_level": "INCONCLUSIVE",
+    "finding_count": 0,
+    "agent_mode": "RULES_BASED",
+    "tool_errors": []
+  },
+  "coverage": {
+    "static_analysis": "COMPLETE",
+    "behavioral_analysis": "NOT_RUN",
+    "privacy_analysis": "COMPLETE",
+    "malware_scan": "UNAVAILABLE"
+  },
+  "findings": [],
+  "recommendations": [],
+  "agent_events": [
+    {
+      "at": "2026-12-26T12:31:02.807199+00:00",
+      "phase": "MODEL_INTAKE",
+      "status": "COMPLETE",
+      "detail": "Inventory contains 1 file(s).",
+      "tool": "inspect_model_metadata"
+    },
+    {
+      "at": "2026-12-26T12:31:02.810198+00:00",
+      "phase": "SECURITY_PLANNER",
+      "status": "RUNNING",
+      "detail": "Selecting applicable checks from file inventory.",
+      "tool": null
+    },
+    {
+      "at": "2026-12-26T12:31:02.812198+00:00",
+      "phase": "SECURITY_PLANNER",
+      "status": "COMPLETE",
+      "detail": "Provider not configured or unavailable; selected checks from file inventory.",
+      "tool": null
+    },
+    {
+      "at": "2026-12-26T12:31:02.818197+00:00",
+      "phase": "STATIC_ANALYSIS",
+      "status": "RUNNING",
+      "detail": "Running registered file scanners selected by the plan.",
+      "tool": "scan_model_files"
+    },
+    {
+      "at": "2026-12-26T12:31:02.824195+00:00",
+      "phase": "STATIC_ANALYSIS",
+      "status": "COMPLETE",
+      "detail": "Static scanner tools returned 0 finding(s).",
+      "tool": "scan_model_files"
+    },
+    {
+      "at": "2026-12-26T12:31:02.828199+00:00",
+      "phase": "BEHAVIORAL_ANALYSIS",
+      "status": "NOT_RUN",
+      "detail": "No isolated, network-disabled inference runner is configured.",
+      "tool": "run_behavioral_tests"
+    },
+    {
+      "at": "2026-12-26T12:31:02.831199+00:00",
+      "phase": "MALWARE_SCAN",
+      "status": "UNAVAILABLE",
+      "detail": "ClamAV is not installed/configured; this check is not considered clean.",
+      "tool": "scan_malware"
+    },
+    {
+      "at": "2026-12-26T12:31:02.833723+00:00",
+      "phase": "RISK_ASSESSMENT",
+      "status": "COMPLETE",
+      "detail": "Classification uses the highest observed severity; clean checks do not cancel findings.",
+      "tool": null
+    }
+  ],
+  "limitations": [
+    "A low observed risk is not a safety guarantee.",
+    "Behavioral inference is not run without an isolated runner.",
+    "Malware scanning is unavailable unless ClamAV is configured."
+  ]
+}

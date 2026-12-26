@@ -1,0 +1,122 @@
+{
+  "schema_version": "1.0",
+  "scan_id": "a91f37d6-5672-4f57-b08e-93d94da24140",
+  "created_at": "2026-12-26T12:31:03.090556Z",
+  "model": {
+    "name": "SYNTHETIC_PRIVACY_FIXTURE",
+    "synthetic": true,
+    "files": [
+      {
+        "name": "pii-config.json",
+        "size": 85,
+        "sha256": "1f2cb1da4604fe55f27710a366f2d172a056f5f6240d19e0b5653e4270d56424",
+        "format": ".json",
+        "signature": "unknown"
+      }
+    ]
+  },
+  "summary": {
+    "risk_level": "MODERATE RISK",
+    "finding_count": 2,
+    "agent_mode": "RULES_BASED",
+    "tool_errors": []
+  },
+  "coverage": {
+    "static_analysis": "COMPLETE",
+    "behavioral_analysis": "NOT_RUN",
+    "privacy_analysis": "COMPLETE",
+    "malware_scan": "UNAVAILABLE"
+  },
+  "findings": [
+    {
+      "id": "WG-001",
+      "category": "sensitive_data",
+      "severity": "MEDIUM",
+      "confidence": "HIGH",
+      "verification": "OBSERVED",
+      "file": "pii-config.json",
+      "evidence": "Potential email pattern found in file content; value redacted.",
+      "explanation": "A email recognizer matched in pii-config.json; no matched value is retained.",
+      "recommendation": "Remove or redact sensitive content and verify its source.",
+      "scanner": "custom-regex"
+    },
+    {
+      "id": "WG-002",
+      "category": "sensitive_data",
+      "severity": "MEDIUM",
+      "confidence": "MEDIUM",
+      "verification": "OBSERVED",
+      "file": "pii-config.json",
+      "evidence": "Potential phone pattern found in file content; value redacted.",
+      "explanation": "A phone recognizer matched in pii-config.json; no matched value is retained.",
+      "recommendation": "Remove or redact sensitive content and verify its source.",
+      "scanner": "custom-regex"
+    }
+  ],
+  "recommendations": [
+    "Remove or redact sensitive content and verify its source."
+  ],
+  "agent_events": [
+    {
+      "at": "2026-12-26T12:31:03.060569+00:00",
+      "phase": "MODEL_INTAKE",
+      "status": "COMPLETE",
+      "detail": "Inventory contains 1 file(s).",
+      "tool": "inspect_model_metadata"
+    },
+    {
+      "at": "2026-12-26T12:31:03.063570+00:00",
+      "phase": "SECURITY_PLANNER",
+      "status": "RUNNING",
+      "detail": "Selecting applicable checks from file inventory.",
+      "tool": null
+    },
+    {
+      "at": "2026-12-26T12:31:03.066556+00:00",
+      "phase": "SECURITY_PLANNER",
+      "status": "COMPLETE",
+      "detail": "Provider not configured or unavailable; selected checks from file inventory.",
+      "tool": null
+    },
+    {
+      "at": "2026-12-26T12:31:03.070556+00:00",
+      "phase": "STATIC_ANALYSIS",
+      "status": "RUNNING",
+      "detail": "Running registered file scanners selected by the plan.",
+      "tool": "scan_model_files"
+    },
+    {
+      "at": "2026-12-26T12:31:03.077558+00:00",
+      "phase": "STATIC_ANALYSIS",
+      "status": "COMPLETE",
+      "detail": "Static scanner tools returned 2 finding(s).",
+      "tool": "scan_model_files"
+    },
+    {
+      "at": "2026-12-26T12:31:03.081558+00:00",
+      "phase": "BEHAVIORAL_ANALYSIS",
+      "status": "NOT_RUN",
+      "detail": "No isolated, network-disabled inference runner is configured.",
+      "tool": "run_behavioral_tests"
+    },
+    {
+      "at": "2026-12-26T12:31:03.084558+00:00",
+      "phase": "MALWARE_SCAN",
+      "status": "UNAVAILABLE",
+      "detail": "ClamAV is not installed/configured; this check is not considered clean.",
+      "tool": "scan_malware"
+    },
+    {
+      "at": "2026-12-26T12:31:03.087560+00:00",
+      "phase": "RISK_ASSESSMENT",
+      "status": "COMPLETE",
+      "detail": "Classification uses the highest observed severity; clean checks do not cancel findings.",
+      "tool": null
+    }
+  ],
+  "limitations": [
+    "A low observed risk is not a safety guarantee.",
+    "Behavioral inference is not run without an isolated runner.",
+    "Malware scanning is unavailable unless ClamAV is configured."
+  ]
+}

@@ -1,0 +1,164 @@
+{
+  "schema_version": "1.0",
+  "scan_id": "35b4c804-ec3b-46a7-996a-97febfa1efca",
+  "created_at": "2026-12-26T12:34:35.472692Z",
+  "model": {
+    "name": "hf-internal-testing/tiny-random-bert",
+    "repository": "hf-internal-testing/tiny-random-bert",
+    "revision": "f171d7baecaf37b5da5a3616d8833b9969753535",
+    "metadata_only": false,
+    "selected_files": [
+      {
+        "name": "model.safetensors",
+        "size": 520212,
+        "revision": "f171d7baecaf37b5da5a3616d8833b9969753535"
+      }
+    ],
+    "skipped_files": [],
+    "file_listing": [
+      {
+        "name": ".gitattributes",
+        "size": null
+      },
+      {
+        "name": "config.json",
+        "size": null
+      },
+      {
+        "name": "model.safetensors",
+        "size": 520212
+      },
+      {
+        "name": "onnx/model.onnx",
+        "size": null
+      },
+      {
+        "name": "pytorch_model.bin",
+        "size": null
+      },
+      {
+        "name": "special_tokens_map.json",
+        "size": null
+      },
+      {
+        "name": "tf_model.h5",
+        "size": null
+      },
+      {
+        "name": "tokenizer.json",
+        "size": null
+      },
+      {
+        "name": "tokenizer_config.json",
+        "size": null
+      },
+      {
+        "name": "vocab.txt",
+        "size": null
+      }
+    ],
+    "downloaded_bytes": 520212,
+    "source_kind": "public_huggingface_test_model",
+    "synthetic_weights": "repository uses a tiny randomly initialized test model",
+    "files": [
+      {
+        "name": "config.json",
+        "size": 548,
+        "sha256": "54f9f0001ec62b6a53072a7c9d1b630e346ae51fca14a5799e54f0d918281872",
+        "format": ".json",
+        "signature": "unknown"
+      },
+      {
+        "name": "model.safetensors",
+        "size": 520212,
+        "sha256": "965f02b6a7e5520fc12f710e4e3b6132f697f1c8f648819553c5ade86752d2de",
+        "format": ".safetensors",
+        "signature": "unknown"
+      },
+      {
+        "name": "tokenizer_config.json",
+        "size": 321,
+        "sha256": "9a8ed9b01c8a56b555dcdc31cd526ba9e488cfc16ee5a101b3ce64af81d34f3d",
+        "format": ".json",
+        "signature": "unknown"
+      }
+    ]
+  },
+  "summary": {
+    "risk_level": "INCONCLUSIVE",
+    "finding_count": 0,
+    "agent_mode": "RULES_BASED",
+    "tool_errors": []
+  },
+  "coverage": {
+    "static_analysis": "COMPLETE",
+    "behavioral_analysis": "NOT_RUN",
+    "privacy_analysis": "COMPLETE",
+    "malware_scan": "UNAVAILABLE"
+  },
+  "findings": [],
+  "recommendations": [],
+  "agent_events": [
+    {
+      "at": "2026-12-26T12:34:35.442574+00:00",
+      "phase": "MODEL_INTAKE",
+      "status": "COMPLETE",
+      "detail": "Inventory contains 3 file(s).",
+      "tool": "inspect_model_metadata"
+    },
+    {
+      "at": "2026-12-26T12:34:35.444580+00:00",
+      "phase": "SECURITY_PLANNER",
+      "status": "RUNNING",
+      "detail": "Selecting applicable checks from file inventory.",
+      "tool": null
+    },
+    {
+      "at": "2026-12-26T12:34:35.445577+00:00",
+      "phase": "SECURITY_PLANNER",
+      "status": "COMPLETE",
+      "detail": "Provider not configured or unavailable; selected checks from file inventory.",
+      "tool": null
+    },
+    {
+      "at": "2026-12-26T12:34:35.451569+00:00",
+      "phase": "STATIC_ANALYSIS",
+      "status": "RUNNING",
+      "detail": "Running registered file scanners selected by the plan.",
+      "tool": "scan_model_files"
+    },
+    {
+      "at": "2026-12-26T12:34:35.464690+00:00",
+      "phase": "STATIC_ANALYSIS",
+      "status": "COMPLETE",
+      "detail": "Static scanner tools returned 0 finding(s).",
+      "tool": "scan_model_files"
+    },
+    {
+      "at": "2026-12-26T12:34:35.467693+00:00",
+      "phase": "BEHAVIORAL_ANALYSIS",
+      "status": "NOT_RUN",
+      "detail": "No isolated, network-disabled inference runner is configured.",
+      "tool": "run_behavioral_tests"
+    },
+    {
+      "at": "2026-12-26T12:34:35.468682+00:00",
+      "phase": "MALWARE_SCAN",
+      "status": "UNAVAILABLE",
+      "detail": "ClamAV is not installed/configured; this check is not considered clean.",
+      "tool": "scan_malware"
+    },
+    {
+      "at": "2026-12-26T12:34:35.470688+00:00",
+      "phase": "RISK_ASSESSMENT",
+      "status": "COMPLETE",
+      "detail": "Classification uses the highest observed severity; clean checks do not cancel findings.",
+      "tool": null
+    }
+  ],
+  "limitations": [
+    "A low observed risk is not a safety guarantee.",
+    "Behavioral inference is not run without an isolated runner.",
+    "Malware scanning is unavailable unless ClamAV is configured."
+  ]
+}
