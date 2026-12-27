@@ -1,4 +1,4 @@
-import json, os, re, shutil, uuid, importlib.util, hashlib, hmac, time, threading, base64, secrets
+import asyncio, json, os, re, shutil, uuid, importlib.util, hashlib, hmac, time, threading, base64, secrets
 from pathlib import Path
 from datetime import datetime, timezone
 from fastapi import FastAPI, UploadFile, File, HTTPException, BackgroundTasks, Request
@@ -129,9 +129,16 @@ def execute(scan_id,model,folder):
         agent_state=run_graph({"scan_id":scan_id,"model":model,"root":str(folder),"progress_path":str(status_path),"findings":[],"inventory":inventory,"errors":[]})
         events=agent_state["events"]
         findings=agent_state.get("findings",[])
-        scan_coverage="PARTIAL" if agent_state.get("errors") or any(f.category=="inspection_limit" for f in findings) else "COMPLETE" if "scan_model_files" in agent_state.get("executed_tools",[]) else "NOT_RUN"
+        local_scanned="scan_model_files" in agent_state.get("executed_tools",[])
+        remote_results=agent_state.get("remote_header_inspections",[])
+        scan_coverage="PARTIAL" if agent_state.get("errors") or any(f.category=="inspection_limit" for f in findings) or remote_results else "COMPLETE" if local_scanned else "NOT_RUN"
+        privacy_coverage=scan_coverage if local_scanned else "NOT_RUN"
         mode=agent_state.get("mode","RULES_BASED")
-        report=ScanReport(scan_id=scan_id,model={**model,"files":inventory},summary={"risk_level":classify(findings),"finding_count":len(findings),"agent_mode":mode,"provider":agent_state.get("provider","none"),"provider_model":agent_state.get("provider_model",""),"selected_scanners":agent_state.get("selected_scanners",[]),"tool_errors":agent_state.get("errors",[])},coverage={"static_analysis":scan_coverage,"behavioral_analysis":"NOT_RUN","privacy_analysis":scan_coverage,"malware_scan":"UNAVAILABLE"},findings=findings,recommendations=list(dict.fromkeys(f.recommendation for f in findings)),agent_events=events,limitations=["A low observed risk is not a safety guarantee.","Behavioral inference is not run without an isolated runner.","Malware scanning is unavailable unless ClamAV is configured."])
+        limitations=["A low observed risk is not a safety guarantee.","Behavioral inference is not run without an isolated runner.","Malware scanning is unavailable unless ClamAV is configured."]
+        for inspection in remote_results:
+            for limitation in inspection.coverage_limitations:
+                if limitation not in limitations: limitations.append(limitation)
+        report=ScanReport(scan_id=scan_id,model={**model,"files":inventory},summary={"risk_level":classify(findings),"finding_count":len(findings),"agent_mode":mode,"provider":agent_state.get("provider","none"),"provider_model":agent_state.get("provider_model",""),"selected_scanners":agent_state.get("selected_scanners",[]),"tool_errors":agent_state.get("errors",[]),"warnings":agent_state.get("warnings",[])},coverage={"static_analysis":scan_coverage,"behavioral_analysis":"NOT_RUN","privacy_analysis":privacy_coverage,"malware_scan":"UNAVAILABLE"},findings=findings,recommendations=list(dict.fromkeys(f.recommendation for f in findings)),agent_events=events,limitations=limitations,remote_header_inspections=remote_results)
     except Exception as e:
         report=ScanReport(scan_id=scan_id,model=model,summary={"risk_level":"INCONCLUSIVE","finding_count":0,"error":type(e).__name__},coverage={"static_analysis":"PARTIAL","behavioral_analysis":"NOT_RUN","privacy_analysis":"NOT_RUN","malware_scan":"UNAVAILABLE"},limitations=["Scan failed; no safety conclusion can be drawn."])
     try:
@@ -148,7 +155,7 @@ async def execute_huggingface(scan_id,repository,selected_files,max_bytes):
     def progress(phase,detail): write_status(status_path,{"scan_id":scan_id,"status":"RUNNING","phase":phase,"detail":detail})
     try:
         model=await ingest_repository(repository,selected_files,max_bytes,folder,progress)
-        execute(scan_id,model,str(folder))
+        await asyncio.to_thread(execute,scan_id,model,str(folder))
     except (IngestionError,httpx.HTTPError,ValueError,json.JSONDecodeError) as e:
         report=ScanReport(scan_id=scan_id,model={"repository":repository,"selected_files":selected_files},summary={"risk_level":"INCONCLUSIVE","finding_count":0,"ingestion_error":str(e)[:240]},coverage={"static_analysis":"NOT_RUN","behavioral_analysis":"NOT_RUN","privacy_analysis":"NOT_RUN","malware_scan":"UNAVAILABLE"},limitations=["Repository intake failed; no security conclusion can be drawn."])
         save_report(report); write_status(status_path,{"scan_id":scan_id,"status":"COMPLETE","phase":"INGESTION_FAILED"})
@@ -187,7 +194,7 @@ def session_info(request:Request):
     if not getattr(request.state,"web_username",None): raise HTTPException(401,"No browser session")
     return {"username":request.state.web_username,"csrf_token":request.state.csrf}
 @app.get("/api/v1/capabilities")
-def capabilities(): return {"static_scanners":["pickle-opcode","safetensors-header","config-analysis","code-analysis","archive-inspector","custom-privacy-regex"],"presidio":"ENABLED" if importlib.util.find_spec("presidio_analyzer") and os.getenv("WG_PRESIDIO_ENABLED","").lower()=="true" else "OPTIONAL_DISABLED_OR_NOT_INSTALLED","behavioral_analysis":"NOT_CONFIGURED","malware_scan":"UNAVAILABLE","agent_provider":os.getenv("WG_LLM_PROVIDER") or "rules-based","langgraph":"active if installed; deterministic orchestration fallback otherwise"}
+def capabilities(): return {"static_scanners":["pickle-opcode","safetensors-header","safetensors-remote-range-header","config-analysis","code-analysis","archive-inspector","custom-privacy-regex"],"remote_safetensors":{"analysis_type":"REMOTE_HEADER_ONLY","maximum_header_bytes":int(os.getenv("WG_REMOTE_HEADER_MAX_BYTES","16777216")),"full_download_limit_bytes":int(os.getenv("WG_HF_MAX_DOWNLOAD_BYTES","52428800")),"payload_downloaded":False},"presidio":"ENABLED" if importlib.util.find_spec("presidio_analyzer") and os.getenv("WG_PRESIDIO_ENABLED","").lower()=="true" else "OPTIONAL_DISABLED_OR_NOT_INSTALLED","behavioral_analysis":"NOT_CONFIGURED","malware_scan":"UNAVAILABLE","agent_provider":os.getenv("WG_LLM_PROVIDER") or "rules-based","langgraph":"active if installed; deterministic orchestration fallback otherwise"}
 @app.get("/api/v1/providers/health")
 def llm_provider_health(): return provider_health()
 @app.post("/api/v1/scans")

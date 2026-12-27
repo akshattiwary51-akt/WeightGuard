@@ -23,6 +23,10 @@ Show unsupported or skipped files, `UNAVAILABLE` malware scanning, and explain w
 **2:30–3:00 — JSON report and access control**  
 Download the report. Point out schema version, scanner execution events, provider mode, coverage, and the user/session ownership boundary. Mention that public deployment is not claimed until the deployed smoke test succeeds.
 
+## Large SafeTensors range demo
+
+`docs/demo/reports/snapref-moss-v4-remote-header.json` is an actual remote header-only report for `0ppxnhximxr/SnapRef-Moss-v4/snapref_moss_v4_fp8.safetensors`, pinned to commit `05ca53f158e86d431da232d251ebda0e8f11b16b`. The remote file is 740,043,664 bytes; this scan received only 269,392 bytes in two HTTP range responses, validated 2,693 tensor records, and did not download payload data. Its full-file hash is explicitly `FULL_FILE_HASH_NOT_COMPUTED`; behavioral analysis is `NOT_RUN`. This report was generated from a real Hugging Face response, not a fixture. To repeat against the current repository revision, use the HF scan form and explicitly select `snapref_moss_v4_fp8.safetensors`. The full-download cap remains 50 MiB.
+
 ## Optional prepared examples
 
 - `docs/demo/fixtures/clean/clean.safetensors`: synthetic small valid header.

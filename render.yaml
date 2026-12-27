@@ -33,7 +33,7 @@ services:
       - key: WG_MAX_UPLOAD_BYTES
         value: "104857600"
       - key: WG_HF_MAX_DOWNLOAD_BYTES
-        value: "536870912"
+        value: "52428800"
       - key: WG_LLM_PROVIDER
         sync: false
       - key: WG_OPENAI_MODEL

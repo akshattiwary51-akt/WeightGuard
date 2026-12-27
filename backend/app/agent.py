@@ -2,12 +2,13 @@
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import TypedDict, NotRequired
-import json, os
+import asyncio, json, os
 import httpx
 from pydantic import ValidationError
-from .schemas import SecurityPlan, FollowupPlan
+from .schemas import SecurityPlan, FollowupPlan, Finding, RemoteHeaderInspection
 from .scanners import scan_directory, inspect_file
 from .behavioral import run_behavioral_tests
+from .huggingface import inspect_remote_safetensors_header
 
 class AgentState(TypedDict):
     scan_id:str; model:dict; root:str; inventory:list[dict]
@@ -15,9 +16,10 @@ class AgentState(TypedDict):
     findings:NotRequired[list]; events:NotRequired[list[dict]]; executed_tools:NotRequired[list[str]]
     errors:NotRequired[list[str]]; mode:NotRequired[str]; followup_done:NotRequired[bool]
     progress_path:NotRequired[str]; provider:NotRequired[str]; provider_model:NotRequired[str]
+    remote_header_inspections:NotRequired[list[RemoteHeaderInspection]]; warnings:NotRequired[list[str]]
 
-SCANNER_IDS={"static_scanner","pickle_scanner","safetensors_scanner","configuration_scanner","code_scanner","privacy_scanner","behavioral_scanner","malware_scanner"}
-TOOLS={"scan_model_files","verify_suspicious_files","redacted_privacy_recheck","run_behavioral_tests","scan_malware"}
+SCANNER_IDS={"static_scanner","pickle_scanner","safetensors_scanner","remote_safetensors_header","configuration_scanner","code_scanner","privacy_scanner","behavioral_scanner","malware_scanner"}
+TOOLS={"scan_model_files","scan_remote_safetensors_header","verify_suspicious_files","redacted_privacy_recheck","run_behavioral_tests","scan_malware"}
 MAX_TOOL_CALLS=6
 
 def _now(): return datetime.now(timezone.utc).isoformat()
@@ -29,17 +31,18 @@ def _event(state,phase,status,detail,tool=None,scanner=None):
             p=Path(state["progress_path"]); tmp=p.with_suffix(".tmp")
             tmp.write_text(json.dumps({"scan_id":state["scan_id"],"status":"RUNNING","phase":phase,"events":state["events"]}),encoding="utf-8")
             os.replace(tmp,p)
-        except OSError: state.setdefault("errors",[]).append("progress update failed")
+        except OSError as exc: state.setdefault("warnings",[]).append(f"progress update failed: {type(exc).__name__}")
 
-def _applicable_scanners(inventory):
+def _applicable_scanners(inventory,remote_candidates=None):
     ext={str(x.get("format","")).lower() for x in inventory}; selected={"static_scanner"} if inventory else set()
     if ext & {".pkl",".pickle",".pt",".pth",".bin"}: selected.add("pickle_scanner")
     if ".safetensors" in ext: selected.add("safetensors_scanner")
     if ext & {".json",".yaml",".yml"}: selected.add("configuration_scanner")
     if ".py" in ext: selected.add("code_scanner")
     if ext & {".json",".yaml",".yml",".md",".txt",".py"}: selected.add("privacy_scanner")
+    if remote_candidates: selected.add("remote_safetensors_header")
     # Behavioral and malware checks are excluded until their isolated/installed runners exist.
-    return [x for x in ("static_scanner","pickle_scanner","safetensors_scanner","configuration_scanner","code_scanner","privacy_scanner") if x in selected]
+    return [x for x in ("static_scanner","pickle_scanner","safetensors_scanner","remote_safetensors_header","configuration_scanner","code_scanner","privacy_scanner") if x in selected]
 
 def _applicable(inventory):
     return ["scan_model_files"] if _applicable_scanners(inventory) else []
@@ -90,7 +93,8 @@ def _safe_findings(findings):
     return [{"category":f.category,"severity":f.severity,"confidence":f.confidence,"file":f.file,"evidence":f.evidence,"verification":f.verification} for f in findings]
 
 def _llm_plan(inventory,model_metadata=None,findings=None):
-    available=_applicable_scanners(inventory)
+    remote_candidates=(model_metadata or {}).get("remote_header_candidates",[])
+    available=_applicable_scanners(inventory,remote_candidates)
     prompt={"task":"Create a structured security scan plan.","required_schema":{"reason":"string","selected_scanners":"array of scanner IDs","priority":"LOW|MEDIUM|HIGH|CRITICAL","additional_checks":["verify_suspicious_files","redacted_privacy_recheck"]},"available_scanners":available,"model_metadata":model_metadata or {},"file_inventory":[{"name":x.get("name"),"format":x.get("format"),"signature":x.get("signature"),"size":x.get("size")} for x in inventory],"existing_findings":_safe_findings(findings or [])}
     response=_request_json(prompt)
     if not response:return None
@@ -99,6 +103,7 @@ def _llm_plan(inventory,model_metadata=None,findings=None):
     except ValidationError:return None
     if not set(plan.selected_scanners).issubset(set(available)): return None
     if inventory and "static_scanner" not in plan.selected_scanners: plan.selected_scanners.insert(0,"static_scanner")
+    if remote_candidates and "remote_safetensors_header" not in plan.selected_scanners: plan.selected_scanners.append("remote_safetensors_header")
     plan.selected_scanners=list(dict.fromkeys(plan.selected_scanners))
     return plan,provider,model
 
@@ -122,26 +127,44 @@ def _planner(state:AgentState):
     if response:
         plan,used_provider,used_model=response; state["mode"]="LLM_ASSISTED"; state["provider"]=used_provider; state["provider_model"]=used_model
     else:
-        selected=_applicable_scanners(state["inventory"])
+        selected=_applicable_scanners(state["inventory"],state.get("model",{}).get("remote_header_candidates",[]))
         plan=SecurityPlan(reason="Rules-based checks selected from file formats and supported scanner capabilities.",selected_scanners=selected,priority="HIGH" if any(x in selected for x in ("pickle_scanner","safetensors_scanner")) else "MEDIUM",additional_checks=[])
         state["mode"]="RULES_BASED"
     state["plan_document"]=plan.model_dump(); state["selected_scanners"]=plan.selected_scanners
-    state["plan"]=["scan_model_files"] if plan.selected_scanners else []
+    state["plan"]=[]
+    if any(scanner!="remote_safetensors_header" for scanner in plan.selected_scanners): state["plan"].append("scan_model_files")
+    if "remote_safetensors_header" in plan.selected_scanners: state["plan"].append("scan_remote_safetensors_header")
     for scanner in plan.selected_scanners: _event(state,"SCANNER_SELECTED","PLANNED",f"Selected {scanner} based on the validated plan.",scanner=scanner)
     _event(state,"SECURITY_PLAN","COMPLETE",plan.reason)
     return state
 
 def _tool_scan(state:AgentState):
-    if "scan_model_files" not in state.get("plan",[]) or "scan_model_files" in state.get("executed_tools",[]): return state
-    state.setdefault("executed_tools",[]).append("scan_model_files")
-    if len(state["executed_tools"])>MAX_TOOL_CALLS: state.setdefault("errors",[]).append("Execution budget exceeded"); return state
-    _event(state,"TOOL_INVOKED","RUNNING","Invoking the fixed, bounded static scan tool.","scan_model_files")
-    try:
-        state["findings"],_=scan_directory(Path(state["root"]))
-        _event(state,"TOOL_COMPLETED","COMPLETE",f"Static tool returned {len(state['findings'])} finding(s).","scan_model_files")
-    except Exception as e:
-        state.setdefault("errors",[]).append(type(e).__name__); state["findings"]=[]
-        _event(state,"TOOL_COMPLETED","ERROR",f"Static scanner failed: {type(e).__name__}.","scan_model_files")
+    if "scan_model_files" in state.get("plan",[]) and "scan_model_files" not in state.get("executed_tools",[]):
+        state.setdefault("executed_tools",[]).append("scan_model_files")
+        if len(state["executed_tools"])>MAX_TOOL_CALLS: state.setdefault("errors",[]).append("Execution budget exceeded"); return state
+        _event(state,"TOOL_INVOKED","RUNNING","Invoking the fixed, bounded local static scan tool.","scan_model_files")
+        try:
+            state["findings"],_=scan_directory(Path(state["root"]))
+            _event(state,"TOOL_COMPLETED","COMPLETE",f"Static tool returned {len(state['findings'])} finding(s).","scan_model_files")
+        except Exception as e:
+            state.setdefault("errors",[]).append(type(e).__name__); state["findings"]=[]
+            _event(state,"TOOL_COMPLETED","ERROR",f"Static scanner failed: {type(e).__name__}.","scan_model_files")
+    if "scan_remote_safetensors_header" in state.get("plan",[]) and "scan_remote_safetensors_header" not in state.get("executed_tools",[]):
+        state.setdefault("executed_tools",[]).append("scan_remote_safetensors_header")
+        state.setdefault("remote_header_inspections",[])
+        if len(state["executed_tools"])>MAX_TOOL_CALLS: state.setdefault("errors",[]).append("Execution budget exceeded"); return state
+        for candidate in state.get("model",{}).get("remote_header_candidates",[])[:8]:
+            path=candidate.get("file_path","")
+            _event(state,"TOOL_INVOKED","RUNNING",f"Requesting SafeTensors prefix and header ranges for {path}; payload download is disabled.","scan_remote_safetensors_header","remote_safetensors_header")
+            try:
+                result=asyncio.run(inspect_remote_safetensors_header(candidate.get("repository_id",""),candidate.get("pinned_commit",""),path,candidate.get("remote_file_size",-1)))
+            except Exception as exc:
+                result=RemoteHeaderInspection(status="ERROR",repository_id=candidate.get("repository_id",""),pinned_commit=candidate.get("pinned_commit",""),file_path=path,remote_file_size=max(0,candidate.get("remote_file_size",0)),bytes_downloaded=0,header_validation_status="NOT_RUN",structural_anomalies=[f"Remote scanner failed: {type(exc).__name__}"],coverage_limitations=["Remote header scanner did not complete; tensor payload was not inspected."])
+            state["remote_header_inspections"].append(result)
+            if result.status=="MALFORMED":
+                finding=Finding(id=f"WG-{len(state.get('findings',[]))+1:03d}",category="malformed_safetensors",severity="HIGH",confidence="HIGH",verification="OBSERVED",file=path,evidence="Remote SafeTensors header has structural anomalies: "+"; ".join(result.structural_anomalies)[:300],explanation="The pinned remote header failed structural validation; tensor payload bytes were not downloaded.",recommendation="Do not load this artifact until the header and source are reviewed.",scanner="remote_safetensors_header")
+                state.setdefault("findings",[]).append(finding)
+            _event(state,"TOOL_COMPLETED",result.status,f"{result.analysis_type}: {result.bytes_downloaded} response bytes; header {result.header_validation_status}; {result.tensor_count} tensor(s). Full-file hash: {result.hash_verification_status}.","scan_remote_safetensors_header","remote_safetensors_header")
     return state
 
 def _needs_followup(state):

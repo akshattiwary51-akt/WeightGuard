@@ -60,3 +60,23 @@ def test_repository_ingestion_pins_revision_and_reports_skips(tmp_path,monkeypat
     assert model['selected_files'][0]['name']=='weights.safetensors'
     assert model['skipped_files'][0]['reason']=='unsupported weight extension'
     assert (tmp_path/'config.json').exists()
+
+
+def test_large_selected_safetensors_skips_full_download_and_registers_remote_candidate(tmp_path,monkeypatch):
+    async def no_dns(_): return None
+    monkeypatch.setattr(hf,'_assert_public_host',no_dns)
+    monkeypatch.setenv('WG_HF_MAX_DOWNLOAD_BYTES',str(50*1024*1024))
+    requests=[]
+    def handler(req):
+        requests.append(req.url.path)
+        if req.url.path=='/api/models/org/model':
+            return httpx.Response(200,json={'modelId':'org/model','sha':'deadbeef1234','siblings':[{'rfilename':'snapref_moss_v4_fp8.safetensors','size':740043664}]})
+        return httpx.Response(404)
+    real_client=httpx.AsyncClient
+    monkeypatch.setattr(hf.httpx,'AsyncClient',lambda **kwargs:real_client(transport=httpx.MockTransport(handler),**kwargs))
+    model=asyncio.run(hf.ingest_repository('org/model',['snapref_moss_v4_fp8.safetensors'],0,tmp_path))
+    assert model['selected_files']==[]
+    assert model['remote_header_candidates']==[{'repository_id':'org/model','pinned_commit':'deadbeef1234','file_path':'snapref_moss_v4_fp8.safetensors','remote_file_size':740043664}]
+    assert model['skipped_files'][0]['reason']=='aggregate full-download limit exceeded'
+    assert not any('/resolve/' in path for path in requests)
+    assert 50*1024*1024==52428800

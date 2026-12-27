@@ -35,7 +35,7 @@ flowchart LR
 - `.md`, `.txt`: privacy pattern checks.
 - Other formats are reported as unsupported rather than treated as clean.
 
-Hugging Face intake pins the repository revision, downloads only explicitly selected supported files, caps transfer size, hashes files, validates redirects, and reports skipped files with reasons. Presidio is optional; built-in redacting recognizers work without it.
+Hugging Face intake pins the repository revision, downloads only explicitly selected supported files, keeps the aggregate full-download cap at 50 MiB, hashes fully downloaded files, validates redirects, and reports skipped files with reasons. A selected SafeTensors file over that cap is eligible for `REMOTE_HEADER_ONLY`: the scanner requests the 8-byte prefix and then only the declared JSON header with HTTP Range requests, up to 16 MiB by default. It validates names, types, shapes, offsets, bounds, and overlap. It does not download or inspect tensor payloads and reports `FULL_FILE_HASH_NOT_COMPUTED`. A server that ignores Range is `UNSUPPORTED`; the scan is not represented as a successful payload scan. Presidio is optional; built-in redacting recognizers work without it.
 
 Behavioral analysis of the uploaded model remains `NOT_RUN`. The separate synthetic fixture tests a deterministic test double using repeated baseline, trigger, and control prompts. Its measurements demonstrate that fixture path only and say nothing about the uploaded model or arbitrary trained-model backdoors.
 
@@ -79,7 +79,7 @@ Create a browser user hash with `python scripts/hash_password.py`; store the use
 | `WG_CORS_ORIGINS` | Exact comma-separated browser origins. |
 | `WG_DATA_DIR` | Report and temporary intake storage path. Use persistent mounted storage in deployment. |
 | `WG_MAX_UPLOAD_BYTES` | Combined upload cap (default 100 MiB). |
-| `WG_HF_MAX_DOWNLOAD_BYTES` | Aggregate repository download cap (default 512 MiB). |
+| `WG_HF_MAX_DOWNLOAD_BYTES` | Aggregate full-download cap (default 50 MiB); larger selected SafeTensors files use bounded header-only ranges when supported. |
 | `WG_LLM_PROVIDER` | `openai`, `ollama`, or empty for rules-based planning. |
 | `WG_OPENAI_BASE_URL`, `WG_OPENAI_MODEL`, `OPENAI_API_KEY` | OpenAI-compatible URL, model, and server-side credential. |
 | `WG_LLM_TIMEOUT_SECONDS` | Provider request timeout, clamped to 1–30 seconds (default 12). |

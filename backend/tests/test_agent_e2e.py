@@ -45,3 +45,20 @@ def test_synthetic_fixture_bounds_trials_and_timeout():
             return 'response'
     result=run_synthetic_fixture(trials=1,timeout_seconds=0.01,adapter=Slow())
     assert result.status=='PARTIAL' and result.verification=='INCONCLUSIVE'
+
+
+def test_remote_header_candidate_is_selected_and_executed_by_agent(monkeypatch):
+    import asyncio
+    import app.agent as agent
+    from app.schemas import RemoteHeaderInspection,RemoteTensor
+    candidate={'repository_id':'owner/model','pinned_commit':'deadbeef','file_path':'large.safetensors','remote_file_size':740043664}
+    async def fake_inspect(repo,commit,path,size):
+        return RemoteHeaderInspection(status='COMPLETE',repository_id=repo,pinned_commit=commit,file_path=path,remote_file_size=size,bytes_downloaded=108,header_validation_status='VALID',tensor_count=1,data_types=['F32'],tensor_inventory=[RemoteTensor(name='w',shape=[2],dtype='F32',data_offsets=[0,8])])
+    monkeypatch.setattr(agent,'inspect_remote_safetensors_header',fake_inspect)
+    state=agent._planner({'scan_id':'remote','model':{'repository':'owner/model','remote_header_candidates':[candidate]},'root':'.','inventory':[]})
+    assert 'remote_safetensors_header' in state['selected_scanners']
+    assert state['plan']==['scan_remote_safetensors_header']
+    state=agent._tool_scan(state)
+    assert state['remote_header_inspections'][0].analysis_type=='REMOTE_HEADER_ONLY'
+    assert state['remote_header_inspections'][0].bytes_downloaded==108
+    assert any(e['scanner']=='remote_safetensors_header' and e['status']=='COMPLETE' for e in state['events'])

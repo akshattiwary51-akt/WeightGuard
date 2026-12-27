@@ -147,3 +147,31 @@ def test_huggingface_submission_executes_repository_scan(monkeypatch):
     assert report['coverage']['static_analysis']=='COMPLETE'
     assert any(e['phase']=='TOOL_COMPLETED' and e['status']=='COMPLETE' for e in report['agent_events'])
     shutil.rmtree(main.ROOT/scan_id,ignore_errors=True)
+
+
+def test_large_huggingface_safetensors_uses_remote_header_report(monkeypatch):
+    import shutil
+    import app.main as main
+    import app.agent as agent
+    from app.schemas import RemoteHeaderInspection,RemoteTensor
+    candidate={'repository_id':'owner/model','pinned_commit':'deadbeef','file_path':'snapref_moss_v4_fp8.safetensors','remote_file_size':740043664}
+    async def ingest(repository,selected_files,max_bytes,folder,progress=None):
+        return {'repository':repository,'revision':'deadbeef','selected_files':[],'skipped_files':[{'name':candidate['file_path'],'reason':'aggregate full-download limit exceeded'}],'remote_header_candidates':[candidate]}
+    async def inspect(repo,commit,path,size):
+        return RemoteHeaderInspection(status='COMPLETE',repository_id=repo,pinned_commit=commit,file_path=path,remote_file_size=size,bytes_downloaded=8192,header_validation_status='VALID',tensor_count=2,data_types=['F8_E4M3FN'],tensor_inventory=[RemoteTensor(name='adapter.weight',shape=[2,4],dtype='F8_E4M3FN',data_offsets=[0,8])])
+    monkeypatch.setattr(main,'ingest_repository',ingest)
+    monkeypatch.setattr(agent,'inspect_remote_safetensors_header',inspect)
+    c=TestClient(app)
+    created=c.post('/api/v1/scans/huggingface',json={'repository':'owner/model','download_files':[candidate['file_path']]})
+    assert created.status_code==200
+    scan_id=created.json()['scan_id']
+    report=c.get('/api/v1/scans/'+scan_id).json()
+    assert report['remote_header_inspections'][0]['analysis_type']=='REMOTE_HEADER_ONLY'
+    assert report['remote_header_inspections'][0]['bytes_downloaded']==8192
+    assert report['remote_header_inspections'][0]['hash_verification_status']=='FULL_FILE_HASH_NOT_COMPUTED'
+    assert report['coverage']['static_analysis']=='PARTIAL'
+    assert report['coverage']['behavioral_analysis']=='NOT_RUN'
+    assert 'remote_safetensors_header' in report['summary']['selected_scanners']
+    assert 'scan_model_files' not in report['summary']['selected_scanners']
+    assert any(e['tool']=='scan_remote_safetensors_header' for e in report['agent_events'])
+    shutil.rmtree(main.ROOT/scan_id,ignore_errors=True)
