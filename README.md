@@ -2,7 +2,7 @@
 
 WeightGuard is a security assessment tool for open-weight model artifacts. It inventories submitted files, inspects supported formats without executing model code, redacts sensitive evidence, and reports exactly which checks ran. A report is not a certification that a model is safe.
 
-**Release status:** local API and Vite end-to-end smoke verification is available through `scripts/smoke_test.py`. Public URLs have not been provisioned or verified. Real-model behavioral inference is `NOT_RUN`. LLM planning uses `RULES_BASED` unless a real provider call succeeds.
+**Release status:** the Render API and frontend are live. After commit `ed957343f4a9b43b2a715bf5507dc54595ba90cb`, the API health and capabilities endpoints and the frontend plus production asset returned HTTP 200. Local authenticated upload-to-report smoke verification is available through `scripts/smoke_test.py`. Real-model behavioral inference is `NOT_RUN`. LLM planning uses `RULES_BASED` unless a real provider call succeeds.
 
 ## Problem and technical approach
 

@@ -1,6 +1,6 @@
 # Render deployment (native, no Docker)
 
-The repository contains a Render Blueprint in `render.yaml` with separate native Python API and static Vite services. The backend uses `PYTHON_VERSION=3.11.9` (the tested Python version) and includes `.python-version` (3.11 series); the frontend root includes `.nvmrc` (24.11.1), matching the tested Node runtime. The blueprint declares a persistent disk for backend scan/report files and a production cookie configuration. It is a deployment configuration only; no Render service or public URL has been provisioned or tested.
+The repository contains a Render Blueprint in `render.yaml` with separate native Python API and static Vite services. The backend uses `PYTHON_VERSION=3.11.9` (the tested Python version) and includes `.python-version` (3.11 series); the frontend root includes `.nvmrc` (24.11.1), matching the tested Node runtime. The blueprint declares a persistent disk for backend scan/report files and a production cookie configuration. The connected `weightguard-api` and `weightguard-web` services are live at [the API](https://weightguard-api.onrender.com) and [the frontend](https://weightguard-web.onrender.com). Commit `ed957343f4a9b43b2a715bf5507dc54595ba90cb` auto-deployed to both services; API health and capabilities and frontend HTML and production JS asset returned HTTP 200. This check establishes deployment availability; the local smoke command below verifies authenticated upload-to-report behavior.
 
 ## Before deploying
 

@@ -21,7 +21,7 @@ Click “Run synthetic trigger fixture.” Show baseline, trigger, and control o
 Show unsupported or skipped files, `UNAVAILABLE` malware scanning, and explain why no finding is not proof of safety.
 
 **2:30–3:00 — JSON report and access control**  
-Download the report. Point out schema version, scanner execution events, provider mode, coverage, and the user/session ownership boundary. Mention that public deployment is not claimed until the deployed smoke test succeeds.
+Download the report. Point out schema version, scanner execution events, provider mode, coverage, and the user/session ownership boundary. The Render API and frontend are live; the API health/capabilities and deployed frontend bundle were verified after commit `ed957343f4a9b43b2a715bf5507dc54595ba90cb` auto-deployed.
 
 ## Large SafeTensors range demo
 
