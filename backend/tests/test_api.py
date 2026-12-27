@@ -169,9 +169,15 @@ def test_large_huggingface_safetensors_uses_remote_header_report(monkeypatch):
     assert report['remote_header_inspections'][0]['analysis_type']=='REMOTE_HEADER_ONLY'
     assert report['remote_header_inspections'][0]['bytes_downloaded']==8192
     assert report['remote_header_inspections'][0]['hash_verification_status']=='FULL_FILE_HASH_NOT_COMPUTED'
+    assert report['summary']['intake_counts']=={'locally_inventoried_files':0,'remote_files_selected':1,'remotely_inspected_files':1,'skipped_files':1}
     assert report['coverage']['static_analysis']=='PARTIAL'
     assert report['coverage']['behavioral_analysis']=='NOT_RUN'
     assert 'remote_safetensors_header' in report['summary']['selected_scanners']
     assert 'scan_model_files' not in report['summary']['selected_scanners']
     assert any(e['tool']=='scan_remote_safetensors_header' for e in report['agent_events'])
+    assert not [event for event in report['agent_events'] if event['status']=='RUNNING']
+    planning=next(event for event in report['agent_events'] if event['phase']=='AGENT_PLANNING')
+    invoked=next(event for event in report['agent_events'] if event['phase']=='TOOL_INVOKED')
+    assert planning['status']=='COMPLETE'
+    assert invoked['status']=='COMPLETE'
     shutil.rmtree(main.ROOT/scan_id,ignore_errors=True)

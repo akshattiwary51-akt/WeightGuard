@@ -109,7 +109,7 @@ def main():
             index_body=call(urllib.request.build_opener(),args.frontend_url+"/")[1].decode(errors="replace")
             if "/src/main.tsx" not in index_body: raise RuntimeError("Vite index did not reference the React entry module")
             app_module=call(urllib.request.build_opener(),args.frontend_url+"/src/App.tsx")[1].decode(errors="replace")
-            for marker in ("Sign in","Scan history","Download JSON","Findings","behavioral/synthetic"):
+            for marker in ("Sign in","Scan history","Download JSON","Findings","behavioral/synthetic","Model intake counts","REMOTE_HEADER_ONLY","Download reduction","SYNTHETIC_BEHAVIORAL_TEST","REAL_MODEL_BEHAVIORAL_ANALYSIS"):
                 if marker not in app_module: raise RuntimeError(f"Frontend app module missing expected feature marker: {marker}")
             print("PASS Vite frontend, React entry, auth/report UI modules")
         user_client=client(); csrf=login(user_client,base,username,password)

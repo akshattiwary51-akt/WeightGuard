@@ -1,7 +1,7 @@
 {
   "schema_version": "1.0",
-  "scan_id": "acbd0a12-dec9-49f1-a9a5-f12a661e5cfb",
-  "created_at": "2026-12-26T17:02:37.854183Z",
+  "scan_id": "bcbac807-6ea7-4383-844e-6249e25ddbe6",
+  "created_at": "2026-12-27T05:54:29.087990Z",
   "model": {
     "name": "0ppxnhximxr/SnapRef-Moss-v4",
     "repository": "0ppxnhximxr/SnapRef-Moss-v4",
@@ -35,7 +35,13 @@
       "remote_safetensors_header"
     ],
     "tool_errors": [],
-    "warnings": []
+    "warnings": [],
+    "intake_counts": {
+      "locally_inventoried_files": 0,
+      "remote_files_selected": 1,
+      "remotely_inspected_files": 1,
+      "skipped_files": 1
+    }
   },
   "coverage": {
     "static_analysis": "PARTIAL",
@@ -47,15 +53,16 @@
   "recommendations": [],
   "agent_events": [
     {
-      "at": "2026-12-26T17:02:35.551927+00:00",
+      "at": "2026-12-27T05:54:27.562418+00:00",
       "phase": "AGENT_PLANNING",
-      "status": "RUNNING",
+      "status": "COMPLETE",
       "detail": "Agent planning started.",
       "tool": null,
-      "scanner": null
+      "scanner": null,
+      "completed_at": "2026-12-27T05:54:27.573464+00:00"
     },
     {
-      "at": "2026-12-26T17:02:35.553928+00:00",
+      "at": "2026-12-27T05:54:27.564752+00:00",
       "phase": "PROVIDER",
       "status": "INFO",
       "detail": "Provider selected: none; model: not configured.",
@@ -63,15 +70,15 @@
       "scanner": null
     },
     {
-      "at": "2026-12-26T17:02:35.555417+00:00",
+      "at": "2026-12-27T05:54:27.565765+00:00",
       "phase": "MODEL_INTAKE",
       "status": "COMPLETE",
-      "detail": "Analyzed 0 inventoried file(s) and model metadata.",
+      "detail": "Locally inventoried 0 file(s); selected 1 remote file(s) for header inspection; 1 intake file(s) skipped.",
       "tool": "inspect_model_metadata",
       "scanner": null
     },
     {
-      "at": "2026-12-26T17:02:35.559513+00:00",
+      "at": "2026-12-27T05:54:27.568782+00:00",
       "phase": "SCANNER_SELECTED",
       "status": "PLANNED",
       "detail": "Selected remote_safetensors_header based on the validated plan.",
@@ -79,7 +86,7 @@
       "scanner": "remote_safetensors_header"
     },
     {
-      "at": "2026-12-26T17:02:35.560514+00:00",
+      "at": "2026-12-27T05:54:27.572130+00:00",
       "phase": "SECURITY_PLAN",
       "status": "COMPLETE",
       "detail": "Rules-based checks selected from file formats and supported scanner capabilities.",
@@ -87,15 +94,16 @@
       "scanner": null
     },
     {
-      "at": "2026-12-26T17:02:35.563516+00:00",
+      "at": "2026-12-27T05:54:27.576477+00:00",
       "phase": "TOOL_INVOKED",
-      "status": "RUNNING",
+      "status": "COMPLETE",
       "detail": "Requesting SafeTensors prefix and header ranges for snapref_moss_v4_fp8.safetensors; payload download is disabled.",
       "tool": "scan_remote_safetensors_header",
-      "scanner": "remote_safetensors_header"
+      "scanner": "remote_safetensors_header",
+      "completed_at": "2026-12-27T05:54:29.073990+00:00"
     },
     {
-      "at": "2026-12-26T17:02:37.840620+00:00",
+      "at": "2026-12-27T05:54:29.070919+00:00",
       "phase": "TOOL_COMPLETED",
       "status": "COMPLETE",
       "detail": "REMOTE_HEADER_ONLY: 269392 response bytes; header VALID; 2693 tensor(s). Full-file hash: FULL_FILE_HASH_NOT_COMPUTED.",
@@ -103,7 +111,7 @@
       "scanner": "remote_safetensors_header"
     },
     {
-      "at": "2026-12-26T17:02:37.846163+00:00",
+      "at": "2026-12-27T05:54:29.077993+00:00",
       "phase": "REAL_BEHAVIORAL_ANALYSIS",
       "status": "NOT_RUN",
       "detail": "No isolated, network-disabled inference runner is configured.",
@@ -111,7 +119,7 @@
       "scanner": "behavioral_scanner"
     },
     {
-      "at": "2026-12-26T17:02:37.849183+00:00",
+      "at": "2026-12-27T05:54:29.079991+00:00",
       "phase": "MALWARE_SCAN",
       "status": "UNAVAILABLE",
       "detail": "ClamAV is unavailable and is not considered clean.",
@@ -119,7 +127,7 @@
       "scanner": "malware_scanner"
     },
     {
-      "at": "2026-12-26T17:02:37.851180+00:00",
+      "at": "2026-12-27T05:54:29.082990+00:00",
       "phase": "FINAL_ASSESSMENT",
       "status": "COMPLETE",
       "detail": "Assessment generated from observed evidence and explicit coverage gaps.",

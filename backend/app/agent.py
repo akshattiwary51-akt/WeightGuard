@@ -23,15 +23,37 @@ TOOLS={"scan_model_files","scan_remote_safetensors_header","verify_suspicious_fi
 MAX_TOOL_CALLS=6
 
 def _now(): return datetime.now(timezone.utc).isoformat()
+def _persist_progress(state):
+    if not state.get("progress_path"): return
+    try:
+        p=Path(state["progress_path"]); tmp=p.with_suffix(".tmp")
+        tmp.write_text(json.dumps({"scan_id":state["scan_id"],"status":"RUNNING","phase":state.get("events",[])[-1].get("phase") if state.get("events") else "RUNNING","events":state.get("events",[])}),encoding="utf-8")
+        os.replace(tmp,p)
+    except OSError as exc: state.setdefault("warnings",[]).append(f"progress update failed: {type(exc).__name__}")
+
 def _event(state,phase,status,detail,tool=None,scanner=None):
     event={"at":_now(),"phase":phase,"status":status,"detail":detail,"tool":tool,"scanner":scanner}
     state.setdefault("events",[]).append(event)
-    if state.get("progress_path"):
-        try:
-            p=Path(state["progress_path"]); tmp=p.with_suffix(".tmp")
-            tmp.write_text(json.dumps({"scan_id":state["scan_id"],"status":"RUNNING","phase":phase,"events":state["events"]}),encoding="utf-8")
-            os.replace(tmp,p)
-        except OSError as exc: state.setdefault("warnings",[]).append(f"progress update failed: {type(exc).__name__}")
+    _persist_progress(state)
+
+def _close_event(state,phase,status="COMPLETE",tool=None):
+    for event in reversed(state.get("events",[])):
+        if event.get("phase")==phase and event.get("status")=="RUNNING" and (tool is None or event.get("tool")==tool):
+            event["status"]=status; event["completed_at"]=_now(); _persist_progress(state); return event
+    return None
+
+def _close_tool_invocation(state,tool,status):
+    for event in reversed(state.get("events",[])):
+        if event.get("phase")=="TOOL_INVOKED" and event.get("tool")==tool and event.get("status")=="RUNNING":
+            event["status"]=status; event["completed_at"]=_now()
+    _persist_progress(state)
+
+def _close_stale_events(state,failed=False):
+    for event in state.get("events",[]):
+        if event.get("status")=="RUNNING":
+            event["status"]="ERROR" if failed else "COMPLETE"
+            event["completed_at"]=_now()
+    _persist_progress(state)
 
 def _applicable_scanners(inventory,remote_candidates=None):
     ext={str(x.get("format","")).lower() for x in inventory}; selected={"static_scanner"} if inventory else set()
@@ -122,7 +144,8 @@ def _planner(state:AgentState):
     _event(state,"AGENT_PLANNING","RUNNING","Agent planning started.")
     provider,model,_=_provider_config(); state["provider"]=provider or "none"; state["provider_model"]=model or ""
     _event(state,"PROVIDER","INFO",f"Provider selected: {provider or 'none'}; model: {model or 'not configured'}.")
-    _event(state,"MODEL_INTAKE","COMPLETE",f"Analyzed {len(state['inventory'])} inventoried file(s) and model metadata.","inspect_model_metadata")
+    model=state.get("model",{}); remote_selected=len(model.get("remote_header_candidates",[])); skipped=len(model.get("skipped_files",[]))
+    _event(state,"MODEL_INTAKE","COMPLETE",f"Locally inventoried {len(state['inventory'])} file(s); selected {remote_selected} remote file(s) for header inspection; {skipped} intake file(s) skipped.","inspect_model_metadata")
     response=_llm_plan(state["inventory"],state.get("model",{}),state.get("findings",[]))
     if response:
         plan,used_provider,used_model=response; state["mode"]="LLM_ASSISTED"; state["provider"]=used_provider; state["provider_model"]=used_model
@@ -136,6 +159,7 @@ def _planner(state:AgentState):
     if "remote_safetensors_header" in plan.selected_scanners: state["plan"].append("scan_remote_safetensors_header")
     for scanner in plan.selected_scanners: _event(state,"SCANNER_SELECTED","PLANNED",f"Selected {scanner} based on the validated plan.",scanner=scanner)
     _event(state,"SECURITY_PLAN","COMPLETE",plan.reason)
+    _close_event(state,"AGENT_PLANNING")
     return state
 
 def _tool_scan(state:AgentState):
@@ -143,12 +167,15 @@ def _tool_scan(state:AgentState):
         state.setdefault("executed_tools",[]).append("scan_model_files")
         if len(state["executed_tools"])>MAX_TOOL_CALLS: state.setdefault("errors",[]).append("Execution budget exceeded"); return state
         _event(state,"TOOL_INVOKED","RUNNING","Invoking the fixed, bounded local static scan tool.","scan_model_files")
+        tool_status="COMPLETE"
         try:
             state["findings"],_=scan_directory(Path(state["root"]))
             _event(state,"TOOL_COMPLETED","COMPLETE",f"Static tool returned {len(state['findings'])} finding(s).","scan_model_files")
         except Exception as e:
             state.setdefault("errors",[]).append(type(e).__name__); state["findings"]=[]
+            tool_status="ERROR"
             _event(state,"TOOL_COMPLETED","ERROR",f"Static scanner failed: {type(e).__name__}.","scan_model_files")
+        _close_tool_invocation(state,"scan_model_files",tool_status)
     if "scan_remote_safetensors_header" in state.get("plan",[]) and "scan_remote_safetensors_header" not in state.get("executed_tools",[]):
         state.setdefault("executed_tools",[]).append("scan_remote_safetensors_header")
         state.setdefault("remote_header_inspections",[])
@@ -165,6 +192,7 @@ def _tool_scan(state:AgentState):
                 finding=Finding(id=f"WG-{len(state.get('findings',[]))+1:03d}",category="malformed_safetensors",severity="HIGH",confidence="HIGH",verification="OBSERVED",file=path,evidence="Remote SafeTensors header has structural anomalies: "+"; ".join(result.structural_anomalies)[:300],explanation="The pinned remote header failed structural validation; tensor payload bytes were not downloaded.",recommendation="Do not load this artifact until the header and source are reviewed.",scanner="remote_safetensors_header")
                 state.setdefault("findings",[]).append(finding)
             _event(state,"TOOL_COMPLETED",result.status,f"{result.analysis_type}: {result.bytes_downloaded} response bytes; header {result.header_validation_status}; {result.tensor_count} tensor(s). Full-file hash: {result.hash_verification_status}.","scan_remote_safetensors_header","remote_safetensors_header")
+            _close_tool_invocation(state,"scan_remote_safetensors_header",result.status)
     return state
 
 def _needs_followup(state):
@@ -223,11 +251,14 @@ def run_graph(state:AgentState)->AgentState:
         from langgraph.graph import StateGraph,START,END
         g=StateGraph(AgentState); g.add_node("planner",_planner); g.add_node("tools",_tool_scan); g.add_node("followup",_verify_tool); g.add_node("coverage",_coverage_events)
         g.add_edge(START,"planner"); g.add_edge("planner","tools"); g.add_conditional_edges("tools",_needs_followup,{"followup":"followup","finish":"coverage"}); g.add_edge("followup","coverage"); g.add_edge("coverage",END)
-        return g.compile().invoke(state)
+        result=g.compile().invoke(state); _close_stale_events(result); return result
     except ImportError:
         _planner(state); _tool_scan(state)
         if _needs_followup(state)=="followup": _verify_tool(state)
-        return _coverage_events(state)
+        result=_coverage_events(state); _close_stale_events(result); return result
+    except Exception:
+        _close_stale_events(state,failed=True)
+        raise
 
 def classify(findings):
     levels={f.severity for f in findings}

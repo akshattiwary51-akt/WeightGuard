@@ -16,6 +16,9 @@ def test_full_agent_scenario_and_explicit_coverage(tmp_path):
     assert state['mode'] in ('RULES_BASED','LLM_ASSISTED')
     assert 'scan_model_files' in state['executed_tools']
     assert any(e['status']=='NOT_RUN' for e in state['events'] if e['phase']=='REAL_BEHAVIORAL_ANALYSIS')
+    assert not [e for e in state['events'] if e['status']=='RUNNING']
+    assert next(e for e in state['events'] if e['phase']=='AGENT_PLANNING')['status']=='COMPLETE'
+    assert next(e for e in state['events'] if e['phase']=='TOOL_INVOKED')['status']=='COMPLETE'
     assert classify(state['findings'])=='HIGH RISK'
 
 def test_behavioral_runner_absent_is_not_run():

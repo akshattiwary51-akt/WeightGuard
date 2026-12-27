@@ -37,6 +37,8 @@ flowchart LR
 
 Hugging Face intake pins the repository revision, downloads only explicitly selected supported files, keeps the aggregate full-download cap at 50 MiB, hashes fully downloaded files, validates redirects, and reports skipped files with reasons. A selected SafeTensors file over that cap is eligible for `REMOTE_HEADER_ONLY`: the scanner requests the 8-byte prefix and then only the declared JSON header with HTTP Range requests, up to 16 MiB by default. It validates names, types, shapes, offsets, bounds, and overlap. It does not download or inspect tensor payloads and reports `FULL_FILE_HASH_NOT_COMPUTED`. A server that ignores Range is `UNSUPPORTED`; the scan is not represented as a successful payload scan. Presidio is optional; built-in redacting recognizers work without it.
 
+The SnapRef Moss v4 demonstration completed against the public Hugging Face repository: `snapref_moss_v4_fp8.safetensors` at commit `05ca53f158e86d431da232d251ebda0e8f11b16b` is 740,043,664 bytes. The remote header scanner received 269,392 bytes, validated the header, and inventoried 2,693 tensors (`F32`, `F8_E4M3`). It reports `REMOTE_HEADER_ONLY / COMPLETE`, `FULL_FILE_HASH_NOT_COMPUTED`, payload `NOT_DOWNLOADED`, real-model behavior `NOT_RUN`, and planner mode `RULES_BASED`. See [the generated report](docs/demo/reports/snapref-moss-v4-remote-header.json). This evidence covers the header only and is not a model safety claim.
+
 Behavioral analysis of the uploaded model remains `NOT_RUN`. The separate synthetic fixture tests a deterministic test double using repeated baseline, trigger, and control prompts. Its measurements demonstrate that fixture path only and say nothing about the uploaded model or arbitrary trained-model backdoors.
 
 ## Install and run locally

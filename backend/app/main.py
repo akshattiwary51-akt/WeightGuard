@@ -124,13 +124,19 @@ def execute(scan_id,model,folder):
     status_path=ROOT/scan_id/"status.json"
     status_path.parent.mkdir(parents=True,exist_ok=True)
     write_status(status_path,{"scan_id":scan_id,"status":"RUNNING"})
+    inventory=[]
+    remote_results=[]
+    agent_state={"scan_id":scan_id,"model":model,"root":str(folder),"progress_path":str(status_path),"findings":[],"inventory":inventory,"errors":[]}
     try:
         inventory=inventory_directory(Path(folder))
-        agent_state=run_graph({"scan_id":scan_id,"model":model,"root":str(folder),"progress_path":str(status_path),"findings":[],"inventory":inventory,"errors":[]})
+        agent_state["inventory"]=inventory
+        agent_state=run_graph(agent_state)
         events=agent_state["events"]
         findings=agent_state.get("findings",[])
         local_scanned="scan_model_files" in agent_state.get("executed_tools",[])
         remote_results=agent_state.get("remote_header_inspections",[])
+        remote_candidates=model.get("remote_header_candidates",[])
+        intake_counts={"locally_inventoried_files":len(inventory),"remote_files_selected":len(remote_candidates),"remotely_inspected_files":sum(1 for item in remote_results if item.status=="COMPLETE"),"skipped_files":len(model.get("skipped_files",[]))}
         scan_coverage="PARTIAL" if agent_state.get("errors") or any(f.category=="inspection_limit" for f in findings) or remote_results else "COMPLETE" if local_scanned else "NOT_RUN"
         privacy_coverage=scan_coverage if local_scanned else "NOT_RUN"
         mode=agent_state.get("mode","RULES_BASED")
@@ -138,9 +144,13 @@ def execute(scan_id,model,folder):
         for inspection in remote_results:
             for limitation in inspection.coverage_limitations:
                 if limitation not in limitations: limitations.append(limitation)
-        report=ScanReport(scan_id=scan_id,model={**model,"files":inventory},summary={"risk_level":classify(findings),"finding_count":len(findings),"agent_mode":mode,"provider":agent_state.get("provider","none"),"provider_model":agent_state.get("provider_model",""),"selected_scanners":agent_state.get("selected_scanners",[]),"tool_errors":agent_state.get("errors",[]),"warnings":agent_state.get("warnings",[])},coverage={"static_analysis":scan_coverage,"behavioral_analysis":"NOT_RUN","privacy_analysis":privacy_coverage,"malware_scan":"UNAVAILABLE"},findings=findings,recommendations=list(dict.fromkeys(f.recommendation for f in findings)),agent_events=events,limitations=limitations,remote_header_inspections=remote_results)
+        report=ScanReport(scan_id=scan_id,model={**model,"files":inventory},summary={"risk_level":classify(findings),"finding_count":len(findings),"agent_mode":mode,"provider":agent_state.get("provider","none"),"provider_model":agent_state.get("provider_model",""),"selected_scanners":agent_state.get("selected_scanners",[]),"tool_errors":agent_state.get("errors",[]),"warnings":agent_state.get("warnings",[]),"intake_counts":intake_counts},coverage={"static_analysis":scan_coverage,"behavioral_analysis":"NOT_RUN","privacy_analysis":privacy_coverage,"malware_scan":"UNAVAILABLE"},findings=findings,recommendations=list(dict.fromkeys(f.recommendation for f in findings)),agent_events=events,limitations=limitations,remote_header_inspections=remote_results)
     except Exception as e:
-        report=ScanReport(scan_id=scan_id,model=model,summary={"risk_level":"INCONCLUSIVE","finding_count":0,"error":type(e).__name__},coverage={"static_analysis":"PARTIAL","behavioral_analysis":"NOT_RUN","privacy_analysis":"NOT_RUN","malware_scan":"UNAVAILABLE"},limitations=["Scan failed; no safety conclusion can be drawn."])
+        events=agent_state.get("events",[])
+        for event in events:
+            if event.get("status")=="RUNNING": event["status"]="ERROR"; event["completed_at"]=datetime.now(timezone.utc).isoformat()
+        intake_counts={"locally_inventoried_files":len(inventory),"remote_files_selected":len(model.get("remote_header_candidates",[])),"remotely_inspected_files":sum(1 for item in remote_results if item.status=="COMPLETE"),"skipped_files":len(model.get("skipped_files",[]))}
+        report=ScanReport(scan_id=scan_id,model={**model,"files":inventory},summary={"risk_level":"INCONCLUSIVE","finding_count":0,"error":type(e).__name__,"intake_counts":intake_counts},coverage={"static_analysis":"PARTIAL","behavioral_analysis":"NOT_RUN","privacy_analysis":"NOT_RUN","malware_scan":"UNAVAILABLE"},agent_events=events,remote_header_inspections=remote_results,limitations=["Scan failed; no safety conclusion can be drawn."])
     try:
         save_report(report); write_status(status_path,{"scan_id":scan_id,"status":"COMPLETE"})
     finally:
